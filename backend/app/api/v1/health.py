@@ -3,7 +3,7 @@ from sqlalchemy import text
 
 from app.api.deps import DB
 from app.core.config import settings
-from app.integrations.providers import get_classifier, get_ocr_engine
+from app.integrations.providers import get_classifier, get_ocr_engine, get_vision_extractor
 
 router = APIRouter(tags=["Health"])
 
@@ -27,6 +27,9 @@ def health(db: DB):
     except Exception as exc:  # pragma: no cover
         ocr = {"ready": False, "message": str(exc)}
     classifiers = get_classifier().status()
+    vision = get_vision_extractor()
+    vision_status = vision.status() if hasattr(vision, "status") else (
+        {"engine": "claude", "ready": True} if vision is not None else {"engine": "off", "ready": False})
     ok = database["ready"] and ocr.get("ready") and all(c.get("ready") for c in classifiers)
     return {
         "status": "ok" if ok else "degraded",
@@ -36,5 +39,6 @@ def health(db: DB):
         "database": database,
         "ocr": ocr,
         "classifiers": classifiers,
+        "vision": vision_status,
         "low_confidence_threshold": settings.LOW_CONFIDENCE_THRESHOLD,
     }

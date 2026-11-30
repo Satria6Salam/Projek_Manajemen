@@ -1,0 +1,193 @@
+# Nama provinsi & kota/kabupaten besar di Indonesia, untuk mengenali baris alamat pada struk
+# (mis. baris "MALANG - JAWA TIMUR" sesudah "Jl. Gajayana 50"). Satu nama per baris.
+aceh
+sumatera utara
+sumatera barat
+riau
+kepulauan riau
+jambi
+sumatera selatan
+bangka belitung
+bengkulu
+lampung
+dki jakarta
+jakarta
+jawa barat
+jawa tengah
+jawa timur
+di yogyakarta
+yogyakarta
+banten
+bali
+nusa tenggara barat
+nusa tenggara timur
+kalimantan barat
+kalimantan tengah
+kalimantan selatan
+kalimantan timur
+kalimantan utara
+sulawesi utara
+sulawesi tengah
+sulawesi selatan
+sulawesi tenggara
+sulawesi barat
+gorontalo
+maluku
+maluku utara
+papua
+papua barat
+papua selatan
+papua tengah
+papua pegunungan
+papua barat daya
+jakarta pusat
+jakarta utara
+jakarta barat
+jakarta selatan
+jakarta timur
+banda aceh
+lhokseumawe
+medan
+binjai
+pematangsiantar
+tebing tinggi
+padang
+bukittinggi
+payakumbuh
+pekanbaru
+dumai
+batam
+tanjung pinang
+jambi
+palembang
+prabumulih
+lubuklinggau
+pangkalpinang
+bengkulu
+bandar lampung
+metro
+bogor
+depok
+bekasi
+tangerang
+tangerang selatan
+serang
+cilegon
+bandung
+cimahi
+sukabumi
+cianjur
+garut
+tasikmalaya
+ciamis
+banjar
+cirebon
+indramayu
+kuningan
+majalengka
+sumedang
+subang
+purwakarta
+karawang
+semarang
+salatiga
+surakarta
+solo
+magelang
+pekalongan
+tegal
+brebes
+pemalang
+batang
+kendal
+demak
+kudus
+jepara
+pati
+rembang
+blora
+grobogan
+boyolali
+klaten
+sukoharjo
+wonogiri
+karanganyar
+sragen
+purwokerto
+banyumas
+cilacap
+purbalingga
+banjarnegara
+kebumen
+purworejo
+wonosobo
+temanggung
+sleman
+bantul
+kulon progo
+gunungkidul
+surabaya
+sidoarjo
+gresik
+mojokerto
+jombang
+malang
+batu
+pasuruan
+probolinggo
+lumajang
+jember
+banyuwangi
+bondowoso
+situbondo
+kediri
+blitar
+tulungagung
+trenggalek
+madiun
+ngawi
+magetan
+ponorogo
+pacitan
+nganjuk
+bojonegoro
+tuban
+lamongan
+bangkalan
+sampang
+pamekasan
+sumenep
+denpasar
+badung
+gianyar
+tabanan
+buleleng
+mataram
+bima
+kupang
+pontianak
+singkawang
+palangka raya
+palangkaraya
+banjarmasin
+banjarbaru
+samarinda
+balikpapan
+bontang
+tarakan
+manado
+bitung
+tomohon
+palu
+makassar
+parepare
+palopo
+kendari
+baubau
+ambon
+ternate
+tidore
+jayapura
+merauke
+sorong
+manokwari

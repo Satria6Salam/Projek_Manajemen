@@ -39,6 +39,11 @@ class ReceiptBase(BaseModel):
         default=None, ge=0, description="Kosong = jumlah harga semua barang"
     )
     items: list[ReceiptItemIn] = Field(min_length=1)
+    # Posisi HP saat struk difoto langsung dengan kamera (opsional, tidak disimpan apa adanya):
+    # dipakai untuk menemukan lokasi toko bila struk difoto di toko.
+    device_lat: float | None = Field(default=None, ge=-90, le=90)
+    device_lon: float | None = Field(default=None, ge=-180, le=180)
+    device_accuracy: float | None = Field(default=None, ge=0, description="Akurasi GPS (meter)")
 
 
 class ReceiptCreate(ReceiptBase):
@@ -79,6 +84,9 @@ class ReceiptSummaryOut(BaseModel):
     id: int
     merchant_name: str | None
     merchant_address: str | None = None
+    merchant_lat: float | None = None
+    merchant_lon: float | None = None
+    location_source: str | None = Field(default=None, description="gps | nama_toko | alamat")
     transaction_date: LocalDateTime | None
     total_amount: float | None
     item_count: int

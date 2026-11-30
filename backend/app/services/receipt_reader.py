@@ -63,6 +63,53 @@ def plausibility(parsed: ParsedReceipt) -> float:
     return score
 
 
+GROUNDING_MIN = 0.85
+
+
+def _ocr_numbers(texts: list[str]) -> set[str]:
+    """Semua angka (>= 3 digit) yang tercetak menurut OCR, tanpa pemisah ribuan/desimal ,00."""
+    nums: set[str] = set()
+    for text in texts:
+        for m in re.finditer(r"\d[\d.,]*\d", text or ""):
+            raw = re.sub(r"[.,]\d{2}$", "", m.group()) if re.search(r"\d[.,]\d{3}[.,]\d{2}$", m.group()) else m.group()
+            digits = re.sub(r"\D", "", raw)
+            if len(digits) >= 3:
+                nums.add(digits.lstrip("0") or "0")
+    return nums
+
+
+def _grounded_amount(value: float, nums: set[str]) -> bool:
+    s = str(int(round(value)))
+    if s in nums:
+        return True
+    # OCR salah membaca satu digit ("13.000" terbaca "18.000") tetap dianggap tercetak.
+    return len(s) >= 4 and any(len(n) == len(s) and sum(a != b for a, b in zip(n, s)) == 1 for n in nums)
+
+
+def grounding(parsed: ParsedReceipt, texts: list[str]) -> float:
+    """Porsi harga barang + total dari model vision yang benar-benar tercetak (menurut OCR)."""
+    nums = _ocr_numbers(texts)
+    amounts = [i.price for i in parsed.items if i.price] + ([parsed.total_amount] if parsed.total_amount else [])
+    if not amounts:
+        return 0.0
+    return sum(_grounded_amount(a, nums) for a in amounts) / len(amounts)
+
+
+def _fill_header(target: ParsedReceipt, source: ParsedReceipt, check_text: list[str] | None = None) -> None:
+    """Isi toko / alamat / tanggal yang kosong dari pembaca lain. Bila `check_text` diberikan
+    (sumbernya model vision), tanggal hanya dipakai bila angkanya ada di teks OCR."""
+    if not target.merchant_name and source.merchant_name:
+        target.merchant_name = source.merchant_name
+    if not target.merchant_address and source.merchant_address:
+        target.merchant_address = source.merchant_address
+    if target.transaction_date is None and source.transaction_date is not None:
+        when = source.transaction_date
+        if check_text is None or any(
+            re.search(rf"\b0?{when.day}\s*[/.\-]\s*0?{when.month}\b", t or "") for t in check_text
+        ):
+            target.transaction_date = when
+
+
 def _needs_referee(reading: ReceiptReading, parsed_all) -> bool:
     """True bila bacaan terbaik belum konsisten, atau pembaca lain tidak sepakat soal total
     / jumlah barang."""
@@ -138,6 +185,29 @@ def _vote_words(base: str, variants: list[str]) -> str:
     return " ".join(tokens)
 
 
+def _squash(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def _vision_total_ok(parsed: ParsedReceipt) -> bool:
+    """Total model vision masuk akal: sama dengan jumlah barang (± diskon), atau subtotal
+    cocok dan selisihnya dijelaskan pajak/biaya. Total di atas subtotal tanpa pajak/biaya
+    biasanya angka 'Bayar/Tunai' yang salah diambil sebagai total."""
+    priced = [i.price for i in parsed.items if i.price is not None]
+    total = parsed.total_amount
+    if not priced or total is None:
+        return False
+    s = sum(priced)
+    if abs(s - total) < 1 or abs(s - total - parsed.discount_amount) < 1:
+        return True
+    sub = parsed.subtotal_amount
+    if sub is None or abs(s - sub) >= 1:
+        return False
+    if total > sub:
+        return parsed.has_charges and total <= sub * 1.25
+    return parsed.discount_amount > 0 or parsed.has_charges
+
+
 def _fuse_item_names(parsed: ParsedReceipt, others: list[ParsedReceipt]) -> None:
     """Untuk tiap barang, cari barang yang sama (harga sama, nama mirip) di bacaan mesin lain.
     1. pakai versi nama yang paling banyak berisi kata dikenal;
@@ -160,6 +230,13 @@ def _fuse_item_names(parsed: ParsedReceipt, others: list[ParsedReceipt]) -> None
                 # Versi lain harus jelas lebih terbaca dan tidak jauh lebih pendek (nama terpotong).
                 if score > best_score + 0.1 and len(cand.name) >= 0.7 * len(item.name):
                     best_name, best_score = cand.name, score
+        # Nama terpotong (model vision sering berhenti di baris pertama nama panjang):
+        # versi lain yang diawali nama ini dan lebih panjang adalah nama lengkapnya.
+        for cand_name in matches:
+            short, full = _squash(best_name), _squash(cand_name)
+            if (len(short) >= 6 and len(full) > len(short) + 3 and full.startswith(short)
+                    and _name_readability(cand_name) >= best_score - 0.15):
+                best_name, best_score = cand_name, _name_readability(cand_name)
         variants = [n for n in matches + [item.name] if n != best_name]
         item.name = _vote_words(best_name, variants)
 
@@ -312,10 +389,20 @@ def read_receipt(
     """Baca struk dari foto; `device_text` = teks ML Kit dari HP (opsional).
 
     Urutan: Claude vision (bila dikonfigurasi) -> Tesseract + ML Kit + parser.
+    Model vision LOKAL (cross_check) dibaca bersamaan dengan OCR lalu dicek silang.
     """
-    reading = _read_with_vision(image, vision)
-    if reading is not None:
-        return reading
+    cross = vision if getattr(vision, "cross_check", False) else None
+    if cross is None:
+        reading = _read_with_vision(image, vision)
+        if reading is not None:
+            return reading
+    vision_job = None
+    if cross is not None:
+        from concurrent.futures import ThreadPoolExecutor
+
+        pool = ThreadPoolExecutor(max_workers=1)
+        vision_job = pool.submit(cross.extract, image)
+        pool.shutdown(wait=False)
 
     result = ocr.extract(image)
     candidates = list(result.candidates or [])
@@ -353,15 +440,58 @@ def read_receipt(
         candidates += extra(image)
         reading = pick(candidates)
     result.candidates = candidates
-    # Angka dari bacaan paling konsisten; nama tiap barang dari mesin yang ejaannya paling
-    # terbaca (ML Kit / RapidOCR / Tesseract saling melengkapi).
-    _fuse_item_names(reading.parsed, [p for c, p in parsed_all if c.text != reading.raw_text])
-    reading.sources = [
+    sources = [
         {"label": c.label, "plausibility": round(plausibility(p), 1), "items": len(p.items),
          "total": p.total_amount, "consistent": is_consistent(p)}
         for c, p in parsed_all
     ]
-    _repair_names(reading.parsed)
+    others = [p for c, p in parsed_all if c.text != reading.raw_text]
+
+    # Model vision lokal: dipakai bila lebih konsisten DAN setiap angkanya tercetak di teks OCR.
+    vision_parsed: ParsedReceipt | None = None
+    ocr_parsed: ParsedReceipt | None = None
+    vision_used = False
+    if vision_job is not None:
+        try:
+            out = vision_job.result(timeout=getattr(cross, "timeout", 90) + 5)
+        except Exception:
+            out = None
+        if out is not None and (out[0].items or out[0].total_amount is not None):
+            vision_parsed, data = out
+            ground = grounding(vision_parsed, [c.text for c in candidates])
+            v_ok = is_consistent(vision_parsed) and _vision_total_ok(vision_parsed)
+            sources.append({"label": cross.label, "plausibility": round(plausibility(vision_parsed), 1),
+                            "items": len(vision_parsed.items), "total": vision_parsed.total_amount,
+                            "consistent": v_ok, "grounding": round(ground, 2)})
+            if v_ok and ground >= GROUNDING_MIN and (
+                not is_consistent(reading.parsed) or plausibility(vision_parsed) >= plausibility(reading.parsed)
+            ):
+                ocr_parsed = reading.parsed
+                reading = ReceiptReading(vision_parsed, reading.raw_text, result, cross.label)
+                _fill_header(reading.parsed, ocr_parsed)
+                others = [p for _, p in parsed_all]
+                vision_used = True
+            else:
+                _fill_header(reading.parsed, vision_parsed, check_text=[c.text for c in candidates])
+                if ground >= GROUNDING_MIN:
+                    others.append(vision_parsed)
+    # Angka dari bacaan paling konsisten; nama tiap barang dari mesin yang ejaannya paling
+    # terbaca (ML Kit / RapidOCR / Tesseract / vision saling melengkapi).
+    _fuse_item_names(reading.parsed, others)
+    reading.sources = sources
+    if not vision_used:
+        _repair_names(reading.parsed)
     reading.ocr.enhanced = next((c.enhanced for c in candidates if c.text == reading.raw_text), result.enhanced)
     reading.consistent, reading.confidence, reading.review_fields = assess(reading.parsed)
+    # Vision dan OCR sama-sama membaca total tetapi angkanya beda -> pengguna wajib cek total.
+    # (Total vision yang tidak masuk akal, mis. angka "Bayar", tidak perlu memicu cek.)
+    other = ocr_parsed if vision_used else vision_parsed
+    other_total = other.total_amount if other is not None else None
+    if not vision_used and vision_parsed is not None and not _vision_total_ok(vision_parsed):
+        other_total = None
+    if (other_total is not None and reading.parsed.total_amount is not None
+            and abs(other_total - reading.parsed.total_amount) >= 1
+            and "total" not in reading.review_fields):
+        reading.review_fields.append("total")
+        reading.confidence["total"] = MEDIUM
     return reading

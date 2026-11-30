@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/repositories/repository_provider.dart';
 import '../../models/user_model.dart';
+import 'server_settings_dialog.dart';
 
 /// Profil sederhana: avatar, nama, email, info akun, dan tombol keluar.
 class ProfileScreen extends StatefulWidget {
@@ -139,8 +140,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _infoRow(Icons.receipt_long_outlined, 'Struk tersimpan',
                   _receiptCount?.toString() ?? '-'),
               const Divider(height: 1, color: AppColors.border),
-              _infoRow(Icons.storage_outlined, 'Sumber data',
-                  AppRepositories.modeLabel),
+              InkWell(
+                onTap: () async {
+                  await ServerSettingsDialog.show(context);
+                  if (mounted) setState(() {});
+                },
+                child: _infoRow(Icons.storage_outlined, 'Sumber data',
+                    AppRepositories.modeLabel),
+              ),
             ],
           ),
         ),

@@ -1,3 +1,4 @@
+import '../../core/utils/capture_location.dart';
 import '../../core/utils/receipt_parser.dart';
 import '../../data/repositories/receipt_repository.dart';
 
@@ -16,7 +17,11 @@ class ScanResult {
     this.warnings = const <String>[],
     this.consistent,
     this.reviewFields = const <String>[],
+    this.captureLocation,
   });
+
+  /// Posisi HP saat struk difoto langsung dengan kamera (null untuk foto galeri).
+  final GeoFix? captureLocation;
 
   /// true = jumlah harga barang cocok dengan total (dari server); null = tidak diketahui.
   final bool? consistent;

@@ -46,6 +46,7 @@ dependencies:
   # Integrasi FastAPI
   http: ^1.2.2
   sensors_plus: ^7.1.1
+  geolocator: ^14.1.2
 
 dev_dependencies:
   flutter_test:

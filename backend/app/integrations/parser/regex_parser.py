@@ -29,7 +29,8 @@ _ITEM_HEADER = re.compile(
 )
 _ADDRESS = re.compile(
     r"\b(j[l1i]\.|jl\b|jln\b|jalan\b|kec\.|kecamatan|kel\.|kelurahan|kab\.|kabupaten|kota\b|"
-    r"ruko\b|komplek|kompleks|gedung|blok\b|mall\b|plaza\b|rt\.?\s*\d|rw\.?\s*\d|no\.?\s*\d+\s*[,a-z])"
+    r"ruko\b|komplek|kompleks|perum\b|perumahan|gedung|blok\b|mall\b|plaza\b|gg\.|gang\b|"
+    r"rt\.?\s*\d|rw\.?\s*\d|no\.?\s*\d+\s*[,a-z])"
     r"|\b\d{5}\b",
     re.IGNORECASE,
 )
@@ -280,6 +281,63 @@ def _valid_price(value: float | None) -> bool:
     return value is not None and MIN_PRICE <= value <= MAX_PRICE
 
 
+_REGIONS: frozenset[str] | None = None
+_PHONE_TAIL = re.compile(r"[\s,;-]*\b(telp|tlp|telepon|phone|ph|hp|wa|fax|call\s*center)\b.*$", re.I)
+_REGION_WORDS = re.compile(r"\b(kota|kab|kabupaten|kec|kecamatan|kel|kelurahan|desa|ds|prov|provinsi)\b\.?", re.I)
+
+
+def _regions() -> frozenset[str]:
+    global _REGIONS
+    if _REGIONS is None:
+        from pathlib import Path
+
+        path = Path(__file__).resolve().parents[2] / "data" / "id_regions.txt"
+        try:
+            words = [w.strip().lower() for w in path.read_text(encoding="utf-8").splitlines()]
+        except OSError:
+            words = []
+        _REGIONS = frozenset(w for w in words if w and not w.startswith("#"))
+    return _REGIONS
+
+
+def _clean_address_line(line: str) -> str:
+    # Tanda baca lebar dari OCR ("J1、Joyosuko") -> tanda baca biasa.
+    cleaned = line.translate(str.maketrans({"、": ". ", "，": ", ", "。": ". ", "：": ": "}))
+    cleaned = re.sub(r"\.\s+\.", ".", cleaned).strip(" -=*#:|")
+    cleaned = _PHONE_TAIL.sub("", cleaned).strip(" -,;:")
+    cleaned = _JL_FIX.sub("Jl.", cleaned)
+    cleaned = re.sub(r"\bJl\.(?=[A-Za-z])", "Jl. ", cleaned)
+    # "Jl. Paya Sulfat" -> "Jl. Raya Sulfat" (R terbaca P).
+    cleaned = re.sub(r"\b(Jl\.\s+|Jalan\s+)[Pp]aya\b", lambda m: m.group(1) + "Raya", cleaned)
+    cleaned = re.sub(r"\bJ[Ll1Ii]\s(?=[A-Za-z])", "Jl. ", cleaned)  # "JL Merdeka" -> "Jl. Merdeka"
+    cleaned = re.sub(r"\b[Nn][O0o]\.?\s?(?=\d)", "No. ", cleaned)  # "N0.12" -> "No. 12"
+    return cleaned
+
+
+def _is_region_line(line: str) -> bool:
+    """Baris berisi kota / provinsi / kecamatan / kode pos saja (bagian alamat)."""
+    low = line.lower()
+    if re.search(r"\d[.,]\d{3}\b", low) or _ADDRESS_EXCLUDE.search(low):
+        return False  # harga / info transaksi
+    words = re.sub(r"[^a-z\s]", " ", _REGION_WORDS.sub(" ", low)).split()
+    if not words or len(words) > 6:
+        return bool(re.fullmatch(r"\D*\b\d{5}\b\D*", low)) and len(low) < 40
+    text = " ".join(words)
+    regions = _regions()
+    if _REGION_WORDS.search(low) or re.search(r"\b\d{5}\b", low):
+        return True
+    # Semua kata termasuk nama wilayah ("MALANG JAWA TIMUR", "JAKARTA SELATAN").
+    i, n = 0, len(words)
+    while i < n:
+        for size in (3, 2, 1):
+            if i + size <= n and " ".join(words[i:i + size]) in regions:
+                i += size
+                break
+        else:
+            return False
+    return bool(text)
+
+
 class RegexReceiptParser(ReceiptParser):
     name = "regex"
 
@@ -471,6 +529,7 @@ class RegexReceiptParser(ReceiptParser):
                 nxt and len(words) <= 2 and len(nxt.split()) <= 2
                 and not re.search(r"\d", nxt) and nxt[:1].isupper()
                 and not re.search(r"\b(belanja|hemat|murah|terima)\b", nxt, re.I)
+                and not _is_region_line(nxt)  # "WARUNG SRI" + "BANDUNG" = nama + kota
             ):
                 if len(words) == 2 and len(words[0]) == 1:
                     words = words[1:]  # huruf yatim dari logo ("J Toko")
@@ -486,19 +545,41 @@ class RegexReceiptParser(ReceiptParser):
             key = (1 if recurring else 0, -index, cleaned)
             if best is None or key[:2] > best[:2]:
                 best = key
-        return best[2][:200] if best else None
+        if best is None:
+            return None
+        # Kata ganda dari logo + teks ("Indomaret Indomaret") -> sekali saja.
+        words = best[2].split()
+        deduped = [w for i, w in enumerate(words) if i == 0 or w.lower() != words[i - 1].lower()]
+        return " ".join(deduped)[:200]
 
     def _find_address(self, lines: list[str]) -> str | None:
-        """Alamat toko di bagian atas struk (maks. 2 baris berurutan)."""
+        """Alamat toko di bagian atas struk (sampai 3 baris berurutan).
+
+        Baris pertama harus jelas alamat (Jl./Jalan/Ruko/Kec./kode pos...). Baris sesudahnya
+        ikut bila berisi kota/provinsi/kecamatan/kode pos ("MALANG - JAWA TIMUR 65145").
+        Nomor telepon di ujung baris dibuang, bukan membuang seluruh baris.
+        """
         parts: list[str] = []
-        for line in lines[:10]:
-            cleaned = line.strip(" -=*#:|")
-            if _ADDRESS.search(cleaned) and not _ADDRESS_EXCLUDE.search(cleaned):
-                # OCR sering membaca "Jl." sebagai "J1." / "Ji.".
-                parts.append(_JL_FIX.sub("Jl.", cleaned))
-                if len(parts) == 2:
+        for index, line in enumerate(lines[:14]):
+            if _ITEM_HEADER.search(line) or (index > 0 and self._has_date(line) and not parts):
+                if parts:
                     break
-            elif parts:
+                continue
+            cleaned = _clean_address_line(line)
+            if not cleaned:
+                if parts:
+                    break
+                continue
+            is_address = bool(_ADDRESS.search(cleaned)) and not _ADDRESS_EXCLUDE.search(cleaned)
+            is_region = _is_region_line(cleaned)
+            if not parts:
+                # Baris kota saja (tanpa Jl.) hanya dipakai bila tepat di bawah nama toko.
+                if is_address or (is_region and index <= 2):
+                    parts.append(cleaned)
+                continue
+            if (is_address or is_region) and len(parts) < 3:
+                parts.append(cleaned)
+            else:
                 break
         return ", ".join(parts)[:300] if parts else None
 

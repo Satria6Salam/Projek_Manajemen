@@ -142,3 +142,22 @@ def test_separate_rp_tokens_and_out_of_order_rows():
 )
 def test_merchant_name_cleanup(raw, expected):
     assert RegexReceiptParser().parse(f"{raw}\nBeras 5kg 62.000\nTotal 62.000").merchant_name == expected
+
+
+def test_address_multiline_phone_and_city():
+    from app.integrations.parser.regex_parser import RegexReceiptParser
+
+    p = RegexReceiptParser()
+    cases = [
+        ("INDOMARET\nJL. GAJAYANA NO 50\nMALANG - JAWA TIMUR\n21.10.2026 14:32\nTEH 5.000\nTOTAL 5.000",
+         "INDOMARET", "JL. GAJAYANA No. 50, MALANG - JAWA TIMUR"),
+        ("TOKO MAJU JAYA\nJ1. Merdeka N0.12 Telp 0341-555123\nKec. Klojen, Kota Malang 65111\nKasir: Ani\n"
+         "TEH 5.000\nTOTAL 5.000", "TOKO MAJU JAYA", "Jl. Merdeka No. 12, Kec. Klojen, Kota Malang 65111"),
+        ("WARUNG SRI\nBANDUNG\nTEH 5.000\nTOTAL 5.000", "WARUNG SRI", "BANDUNG"),
+        ("KOPI KENANGAN\nRuko Galaxy Blok A-5\nJakarta Selatan\nNo. Order 1234\nKopi 25.000\nTOTAL 25.000",
+         "KOPI KENANGAN", "Ruko Galaxy Blok A-5, Jakarta Selatan"),
+    ]
+    for text, merchant, address in cases:
+        parsed = p.parse(text)
+        assert parsed.merchant_name == merchant, text
+        assert parsed.merchant_address == address, text

@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Index, Numeric, String, Text
+from sqlalchemy import DateTime, Float, ForeignKey, Index, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.timeutils import utcnow
@@ -18,6 +18,11 @@ class Receipt(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     merchant_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     merchant_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Lokasi toko di peta: dari GPS HP saat memotret di toko, atau dari alamat/nama toko
+    # yang dicari di OpenStreetMap. location_source = gps | alamat | nama_toko.
+    merchant_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    merchant_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     transaction_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     total_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     # Kolom DB tetap bernama image_url (sesuai ERD) tetapi isinya adalah kunci

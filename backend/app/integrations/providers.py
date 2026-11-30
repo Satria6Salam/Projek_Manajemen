@@ -157,9 +157,25 @@ def get_ocr_engine() -> OCREngine:
 
 
 @lru_cache
+def get_geocoder():
+    """Pencari lokasi toko di peta (None = dimatikan lewat GEOCODER=off)."""
+    if settings.GEOCODER.strip().lower() != "nominatim":
+        return None
+    from app.integrations.geo.nominatim import NominatimGeocoder
+
+    return NominatimGeocoder(settings.GEOCODER_URL, settings.GEOCODER_USER_AGENT, settings.GEOCODER_TIMEOUT)
+
+
+@lru_cache
 def get_vision_extractor():
-    """Pembaca struk Claude vision, atau None bila dimatikan / tanpa kredensial Anthropic."""
-    if settings.VISION_EXTRACTION.strip().lower() != "claude":
+    """Pembaca struk vision: lokal (Qwen3-VL via Ollama/llama.cpp) atau Claude; None = mati."""
+    mode = settings.VISION_EXTRACTION.strip().lower()
+    if mode == "local":
+        from app.integrations.vision.local_extractor import LocalVisionExtractor
+
+        return LocalVisionExtractor(settings.LOCAL_VISION_URL, settings.LOCAL_VISION_MODEL,
+                                    settings.LOCAL_VISION_TIMEOUT_SECONDS)
+    if mode != "claude":
         return None
     from app.integrations.vision.claude_extractor import ClaudeReceiptExtractor
 

@@ -20,6 +20,15 @@ class Settings(BaseSettings):
     APP_VERSION: str = "2.0.0"
     APP_ENV: str = "development"  # development | production
     API_PREFIX: str = "/api/v1"
+    # Port HTTP server (sama dengan --port uvicorn) dan penemuan otomatis oleh HP di Wi-Fi.
+    HTTP_PORT: int = 8000
+    LAN_DISCOVERY: bool | None = None  # None = aktif di development, mati di production
+    DISCOVERY_PORT: int = 8765
+    # Pencarian lokasi toko di peta: nominatim (OpenStreetMap, gratis) | off.
+    GEOCODER: str = "nominatim"
+    GEOCODER_URL: str = "https://nominatim.openstreetmap.org"
+    GEOCODER_USER_AGENT: str = "STRUKKU/2.0 (aplikasi pencatat struk, self-hosted)"
+    GEOCODER_TIMEOUT: float = 5.0
     TIMEZONE: str = "Asia/Jakarta"
     CORS_ORIGINS: str = "*"  # pisahkan dengan koma, mis. "https://a.com,https://b.com"
 
@@ -89,6 +98,11 @@ class Settings(BaseSettings):
     CLAUDE_VISION_MODEL: str = "claude-opus-5-5"
     CLAUDE_VISION_EFFORT: str = "medium"  # low | medium | high | xhigh | max
     CLAUDE_VISION_TIMEOUT_SECONDS: float = 60.0
+    # "local" = model vision di komputer sendiri (Qwen3-VL lewat Ollama / llama.cpp), dicek
+    # silang dengan OCR. Gratis, foto tidak keluar dari komputer.
+    LOCAL_VISION_URL: str = "http://127.0.0.1:11434/v1"
+    LOCAL_VISION_MODEL: str = "qwen3-vl:2b-instruct"  # tanpa GPU: 2b; dengan GPU: 4b/8b (pakai varian -instruct)
+    LOCAL_VISION_TIMEOUT_SECONDS: float = 120.0
 
     # --- Penyimpanan gambar -------------------------------------------------
     STORAGE_BACKEND: str = "local"
@@ -161,6 +175,10 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         return self.DATABASE_URL.startswith("sqlite")
+
+    @property
+    def lan_discovery_enabled(self) -> bool:
+        return (not self.is_production) if self.LAN_DISCOVERY is None else self.LAN_DISCOVERY
 
     @property
     def is_production(self) -> bool:

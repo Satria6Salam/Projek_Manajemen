@@ -1,3 +1,4 @@
+import '../core/utils/capture_location.dart';
 import 'receipt_item_model.dart';
 
 /// Tabel receipts: id, user_id, merchant_name, transaction_date, total_amount,
@@ -14,7 +15,23 @@ class ReceiptModel {
     this.items = const [],
     this.scanId,
     this.merchantAddress,
+    this.merchantLat,
+    this.merchantLon,
+    this.locationSource,
+    this.captureLocation,
   });
+
+  /// Lokasi toko di peta (dicari server dari GPS / alamat / nama toko).
+  final double? merchantLat;
+  final double? merchantLon;
+
+  /// gps | nama_toko | alamat
+  final String? locationSource;
+
+  bool get hasLocation => merchantLat != null && merchantLon != null;
+
+  /// Posisi HP saat memotret (hanya dikirim saat menyimpan, tidak disimpan lokal).
+  final GeoFix? captureLocation;
 
   /// Alamat toko dari struk (opsional), untuk dibuka di Maps.
   final String? merchantAddress;
@@ -55,6 +72,9 @@ class ReceiptModel {
         totalAmount: totalAmount,
         imageUrl: imageUrl ?? this.imageUrl,
         merchantAddress: merchantAddress,
+        merchantLat: merchantLat,
+        merchantLon: merchantLon,
+        locationSource: locationSource,
         createdAt: createdAt,
         items: items ?? this.items,
       );

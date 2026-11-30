@@ -13,6 +13,8 @@ os.environ["AUTO_MIGRATE"] = "true"
 os.environ["STORAGE_BACKEND"] = "local"
 os.environ["JWT_SECRET_KEY"] = "ci-test-secret-1234567890-abcdefghijklmnopqrstuvwxyz-0123456789"
 os.environ["REQUIRE_EMAIL_VERIFICATION"] = "false"
+os.environ["GEOCODER"] = "off"  # tes tidak boleh menghubungi internet
+os.environ["LAN_DISCOVERY"] = "false"
 
 import io  # noqa: E402
 

@@ -386,15 +386,17 @@ def _worker_init():
     from app.core.config import settings
     from app.integrations.ocr.tesseract import TesseractOCR
     from app.integrations.parser.regex_parser import RegexReceiptParser
-    from app.integrations.providers import OCR_REGISTRY
-    _ENGINE = (OCR_REGISTRY[os.environ.get("BENCH_OCR", settings.OCR_ENGINE)](), RegexReceiptParser())
+    from app.integrations.providers import OCR_REGISTRY, get_vision_extractor
+    # VISION_EXTRACTION=local|claude ikut diuji, sama seperti alur scan di server.
+    _ENGINE = (OCR_REGISTRY[os.environ.get("BENCH_OCR", settings.OCR_ENGINE)](), RegexReceiptParser(),
+               get_vision_extractor())
 
 
 def run_case(case: dict) -> dict:
     from app.services.receipt_reader import read_receipt
     if _ENGINE is None:
         _worker_init()
-    ocr, parser = _ENGINE
+    ocr, parser, vision = _ENGINE
     if case["group"] == "real":
         base, gt = Image.open(case["source"]).convert("RGB"), case["gt"]
     else:
@@ -405,7 +407,7 @@ def run_case(case: dict) -> dict:
         base = base.resize((1000, int(base.height * 1000 / base.width)), Image.LANCZOS)
     img = degrade(base, case["condition"], seed=zlib.crc32(case["id"].encode()) % 10_000)
     t0 = time.perf_counter()
-    reading = read_receipt(img, ocr, parser)
+    reading = read_receipt(img, ocr, parser, vision=vision)
     parsed = reading.parsed
     s = score(gt, parsed, time.perf_counter() - t0)
     wrong = (not s.total) or s.items_correct < s.items_gt or s.items_pred > s.items_gt
@@ -449,8 +451,11 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=None, help="simpan hasil rinci (JSON)")
     ap.add_argument("--only", default="", help="filter id, mis. 'cafe' atau 'real'")
+    ap.add_argument("--conditions", default="", help="daftar kondisi foto, mis. 'clean,motion'")
     args = ap.parse_args()
     conditions = QUICK_CONDITIONS if args.quick else CONDITIONS
+    if args.conditions:
+        conditions = [c.strip() for c in args.conditions.split(",") if c.strip()]
     cases = [c for c in build_cases(conditions, args.per_format) if args.only in c["id"]]
     t0 = time.time()
     with ProcessPoolExecutor(max_workers=args.workers, initializer=_worker_init) as pool:

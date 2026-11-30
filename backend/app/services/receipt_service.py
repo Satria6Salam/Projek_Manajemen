@@ -53,6 +53,9 @@ def to_summary(receipt: Receipt) -> ReceiptSummaryOut:
         id=receipt.id,
         merchant_name=receipt.merchant_name,
         merchant_address=receipt.merchant_address,
+        merchant_lat=receipt.merchant_lat,
+        merchant_lon=receipt.merchant_lon,
+        location_source=receipt.location_source,
         transaction_date=receipt.transaction_date,
         total_amount=float(receipt.total_amount) if receipt.total_amount is not None else None,
         item_count=len(receipt.items),
@@ -214,8 +217,13 @@ def create(db: Session, user: User, data: ReceiptCreate, storage: StorageBackend
 def update(db: Session, user: User, receipt_id: int, data: ReceiptUpdate) -> ReceiptOut:
     receipt = _get_owned(db, user, receipt_id)
     new_items = _build_items(db, data.items)
-    receipt.merchant_name = (data.merchant_name or "").strip() or None
-    receipt.merchant_address = (data.merchant_address or "").strip() or None
+    name = (data.merchant_name or "").strip() or None
+    address = (data.merchant_address or "").strip() or None
+    if (name, address) != (receipt.merchant_name, receipt.merchant_address):
+        # Toko/alamat diubah: lokasi lama tidak berlaku, dicari ulang di latar belakang.
+        receipt.merchant_lat = receipt.merchant_lon = receipt.location_source = None
+    receipt.merchant_name = name
+    receipt.merchant_address = address
     receipt.transaction_date = data.transaction_date or receipt.transaction_date or local_now()
     receipt.total_amount = _total(data.total_amount, data.items)
     receipt.items.clear()

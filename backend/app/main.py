@@ -38,11 +38,15 @@ def startup() -> None:
 async def lifespan(_: FastAPI):
     startup()
     from app.services.scan_cleanup_service import cleanup_loop
+    from app.services.discovery_service import start_discovery
     cleanup_task = asyncio.create_task(cleanup_loop())
+    discovery = start_discovery()
     try:
         yield
     finally:
         cleanup_task.cancel()
+        if discovery is not None:
+            discovery.stop()
 
 
 def create_app() -> FastAPI:

@@ -254,6 +254,7 @@ class _ValidationScreenState extends State<ValidationScreen> {
         imageUrl: imageUrl,
         createdAt: now,
         scanId: scanId,
+        captureLocation: widget.scan.captureLocation,
         items: [
           for (final i in _items)
             ReceiptItemModel(

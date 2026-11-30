@@ -9,6 +9,7 @@ import '../../core/widgets/primary_button.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../models/user_model.dart';
+import '../profile/server_settings_dialog.dart';
 import 'auth_header.dart';
 
 /// Halaman autentikasi gabungan: tab Login dan Register (sesuai Figma).
@@ -249,6 +250,15 @@ class _AuthScreenState extends State<AuthScreen> {
               onTap: () => _switchTab(false),
             ),
           ),
+          if (AppConfig.useFastApi)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => ServerSettingsDialog.show(context),
+                icon: const Icon(Icons.wifi_find, size: 16),
+                label: const Text('Koneksi server',
+                    style: TextStyle(fontSize: 12.5)),
+              ),
+            ),
           if (!AppConfig.useFastApi) ...[
             const SizedBox(height: 6),
             Center(

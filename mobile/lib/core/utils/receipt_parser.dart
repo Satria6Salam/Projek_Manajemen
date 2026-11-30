@@ -1,3 +1,4 @@
+import '../constants/id_regions.dart';
 import 'formatters.dart';
 import 'name_repairer.dart';
 
@@ -86,7 +87,7 @@ class ReceiptParser {
     r'(^|[\s,])(j[l1i]\.|jl\b|jln\b|jalan\b|kec\.|kec\b|kecamatan|kel\.|kelurahan|'
     r'kab\.|kabupaten|kota\b|provinsi|desa\b|blok\b|ruko\b|gedung|'
     r'jawa|sumatera|sumatra|kalimantan|sulawesi|bali\b|papua|dki\b|diy\b|'
-    r'rt\.?\s*\d|rw\.?\s*\d|no\.\s*\d)'
+    r'gg\.|gang\b|perum\b|perumahan|rt\.?\s*\d|rw\.?\s*\d|no\.\s*\d)'
     r'|,\s*\d{5}\b',
     caseSensitive: false,
   );
@@ -482,16 +483,93 @@ class ReceiptParser {
   }
 
   /// Alamat toko: baris alamat berurutan (maks. 2) di 10 baris teratas.
+  static final RegExp _phoneTail = RegExp(
+      r'[\s,;-]*\b(telp|tlp|telepon|phone|ph|hp|wa|fax|call\s*center)\b.*$',
+      caseSensitive: false);
+  static final RegExp _addressExclude = RegExp(
+      r'\b(telp|tlp|phone|hp|wa|npwp|transaksi|trx|struk|kasir|nota|invoice)\b',
+      caseSensitive: false);
+  static final RegExp _regionWords = RegExp(
+      r'\b(kota|kab|kabupaten|kec|kecamatan|kel|kelurahan|desa|ds|prov|provinsi)\b\.?',
+      caseSensitive: false);
+
+  /// Rapikan salah baca OCR pada baris alamat dan buang nomor telepon di ujung.
+  static String cleanAddressLine(String line) {
+    var s = line
+        .replaceAll('、', '. ')
+        .replaceAll('，', ', ')
+        .replaceAll('。', '. ')
+        .replaceAll(RegExp(r'\.\s+\.'), '.')
+        .trim()
+        .replaceAll(RegExp(r'^[\s\-=*#:|]+|[\s\-=*#:|]+$'), '');
+    s = s.replaceAll(_phoneTail, '').replaceAll(RegExp(r'[\s\-,;:]+$'), '');
+    s = s.replaceAll(RegExp(r'\bJ[1iI]\.'), 'Jl.');
+    s = s.replaceAllMapped(RegExp(r'\bJl\.(?=[A-Za-z])'), (_) => 'Jl. ');
+    s = s.replaceAllMapped(RegExp(r'\bJ[Ll1Ii]\s(?=[A-Za-z])'), (_) => 'Jl. ');
+    s = s.replaceAllMapped(RegExp(r'\b[Nn][O0o]\.?\s?(?=\d)'), (_) => 'No. ');
+    s = s.replaceAllMapped(
+        RegExp(r'\b(Jl\.\s+|Jalan\s+)[Pp]aya\b'), (m) => '${m[1]}Raya');
+    return s.trim();
+  }
+
+  /// Baris berisi kota / provinsi / kecamatan / kode pos saja.
+  static bool isRegionLine(String line) {
+    final low = line.toLowerCase();
+    if (RegExp(r'\d[.,]\d{3}\b').hasMatch(low) ||
+        _addressExclude.hasMatch(low)) {
+      return false;
+    }
+    final words = low
+        .replaceAll(_regionWords, ' ')
+        .replaceAll(RegExp(r'[^a-z\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    if (words.isEmpty || words.length > 6) {
+      return RegExp(r'^\D*\b\d{5}\b\D*$').hasMatch(low) && low.length < 40;
+    }
+    if (_regionWords.hasMatch(low) || RegExp(r'\b\d{5}\b').hasMatch(low)) {
+      return true;
+    }
+    var i = 0;
+    while (i < words.length) {
+      var matched = false;
+      for (final size in const [3, 2, 1]) {
+        if (i + size <= words.length &&
+            idRegions.contains(words.sublist(i, i + size).join(' '))) {
+          i += size;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) return false;
+    }
+    return true;
+  }
+
+  /// Alamat toko di bagian atas struk (sampai 3 baris berurutan): baris pertama
+  /// jelas alamat (Jl./Ruko/Kec./kode pos), baris berikutnya kota/provinsi.
   static String? _findAddress(List<String> lines) {
     final parts = <String>[];
-    final exclude = RegExp(
-        r'\b(telp|tlp|phone|hp|wa|npwp|transaksi|struk|kasir)\b',
-        caseSensitive: false);
-    for (final line in lines.take(10)) {
-      if (_addressLine.hasMatch(line) && !exclude.hasMatch(line)) {
-        parts.add(line.replaceAll(RegExp(r'\bJ[1iI]\.'), 'Jl.').trim());
-        if (parts.length == 2) break;
-      } else if (parts.isNotEmpty) {
+    final top = lines.take(14).toList();
+    for (var index = 0; index < top.length; index++) {
+      final cleaned = cleanAddressLine(top[index]);
+      if (cleaned.isEmpty) {
+        if (parts.isNotEmpty) break;
+        continue;
+      }
+      final isAddress =
+          _addressLine.hasMatch(cleaned) && !_addressExclude.hasMatch(cleaned);
+      final isRegion = isRegionLine(cleaned);
+      if (parts.isEmpty) {
+        if (isAddress || (isRegion && index > 0 && index <= 2)) {
+          parts.add(cleaned);
+        }
+        continue;
+      }
+      if ((isAddress || isRegion) && parts.length < 3) {
+        parts.add(cleaned);
+      } else {
         break;
       }
     }

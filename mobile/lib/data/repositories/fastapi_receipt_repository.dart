@@ -130,6 +130,8 @@ class FastApiReceiptRepository implements ReceiptRepository {
         StoreSummary(
           name: s['merchant_name'] as String,
           address: s['merchant_address'] as String?,
+          lat: (s['merchant_lat'] as num?)?.toDouble(),
+          lon: (s['merchant_lon'] as num?)?.toDouble(),
           visits: (s['visits'] as num).toInt(),
           totalSpent: (s['total_spent'] as num).toDouble(),
           lastVisit: s['last_visit'] == null
@@ -236,6 +238,12 @@ class FastApiReceiptRepository implements ReceiptRepository {
       'total_amount': receipt.totalAmount,
       // scan_id dari POST /scans: foto struk di server ikut tersimpan.
       if (receipt.scanId != null) 'scan_id': receipt.scanId,
+      // Posisi HP saat memotret: server memakainya untuk menemukan lokasi toko.
+      if (receipt.captureLocation != null) ...{
+        'device_lat': receipt.captureLocation!.lat,
+        'device_lon': receipt.captureLocation!.lon,
+        'device_accuracy': receipt.captureLocation!.accuracy,
+      },
       'items': [
         for (final i in receipt.items)
           {
@@ -413,6 +421,9 @@ class FastApiReceiptRepository implements ReceiptRepository {
           (json['merchant_address'] as String?)?.trim().isNotEmpty == true
               ? json['merchant_address'] as String
               : null,
+      merchantLat: (json['merchant_lat'] as num?)?.toDouble(),
+      merchantLon: (json['merchant_lon'] as num?)?.toDouble(),
+      locationSource: json['location_source'] as String?,
       transactionDate:
           DateTime.tryParse('${json['transaction_date']}') ?? created,
       totalAmount: (json['total_amount'] as num?)?.toDouble() ??

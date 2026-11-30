@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app.dart';
+import 'core/constants/app_config.dart';
 import 'core/utils/name_repairer.dart';
+import 'data/remote/server_locator.dart';
 import 'data/repositories/repository_provider.dart';
 import 'features/auth/session_controller.dart';
 
@@ -13,6 +15,12 @@ Future<void> main() async {
   // Pilih implementasi repository: FastAPI (default) atau lokal/demo.
   // Lihat lib/core/constants/app_config.dart (useFastApi).
   AppRepositories.init();
+  if (AppConfig.useFastApi) {
+    // Alamat server terakhir; bila tidak terjangkau (pindah Wi-Fi), cari otomatis.
+    await ServerLocator.load();
+    // ignore: unawaited_futures
+    ServerLocator.ensure();
+  }
 
   final session = SessionController(AppRepositories.instance.auth);
   // Jika token tidak bisa diperpanjang, kembalikan pengguna ke layar Login.

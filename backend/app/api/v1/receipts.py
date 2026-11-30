@@ -1,21 +1,30 @@
 from datetime import date, datetime, time
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Query, Response, status
 
 from app.api.deps import DB, CurrentUser, Storage
 from app.core.exceptions import BadRequestError
 from app.core.timeutils import month_range, parse_month
 from app.schemas.common import Page
 from app.schemas.receipt import ReceiptCreate, ReceiptItemUpdate, ReceiptOut, ReceiptSummaryOut, ReceiptUpdate
-from app.services import receipt_service
+from app.services import location_service, receipt_service
 
 router = APIRouter(prefix="/receipts", tags=["Struk / Transaksi"])
 
 
 @router.post("", response_model=ReceiptOut, status_code=status.HTTP_201_CREATED)
-def create_receipt(data: ReceiptCreate, db: DB, user: CurrentUser, storage: Storage):
-    """Simpan struk setelah divalidasi pengguna (tombol **Save Data**)."""
-    return receipt_service.create(db, user, data, storage)
+def create_receipt(data: ReceiptCreate, db: DB, user: CurrentUser, storage: Storage, tasks: BackgroundTasks):
+    """Simpan struk setelah divalidasi pengguna (tombol **Save Data**).
+
+    Lokasi toko di peta dicari di latar belakang (lihat merchant_lat/merchant_lon)."""
+    receipt = receipt_service.create(db, user, data, storage)
+    _schedule_location(tasks, receipt.id, data)
+    return receipt
+
+
+def _schedule_location(tasks: BackgroundTasks, receipt_id: int, data) -> None:
+    device = (data.device_lat, data.device_lon) if data.device_lat is not None and data.device_lon is not None else None
+    tasks.add_task(location_service.locate_receipt, receipt_id, device, data.device_accuracy)
 
 
 @router.get("", response_model=Page[ReceiptSummaryOut])
@@ -51,9 +60,12 @@ def get_receipt(receipt_id: int, db: DB, user: CurrentUser):
 
 
 @router.put("/{receipt_id}", response_model=ReceiptOut)
-def update_receipt(receipt_id: int, data: ReceiptUpdate, db: DB, user: CurrentUser):
+def update_receipt(receipt_id: int, data: ReceiptUpdate, db: DB, user: CurrentUser, tasks: BackgroundTasks):
     """Ganti seluruh isi struk (header + daftar barang)."""
-    return receipt_service.update(db, user, receipt_id, data)
+    receipt = receipt_service.update(db, user, receipt_id, data)
+    if receipt.merchant_lat is None:
+        _schedule_location(tasks, receipt.id, data)
+    return receipt
 
 
 @router.patch("/{receipt_id}/items/{item_id}", response_model=ReceiptOut)

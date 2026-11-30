@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
 import 'api_config.dart';
+import 'server_locator.dart';
 import 'api_routes.dart';
 
 /// Klien HTTP untuk backend STRUKKU (FastAPI, JSON).
@@ -144,17 +145,33 @@ class FastApiClient {
     );
   }
 
+  /// Server tidak terjangkau: cari ulang di jaringan (mis. laptop pindah Wi-Fi).
+  /// true bila ditemukan di alamat lain sehingga permintaan layak diulang.
+  Future<bool> _rediscover() async {
+    final before = ApiConfig.baseUrl;
+    final found = await ServerLocator.ensure();
+    return found != null && found != before;
+  }
+
   Future<http.Response> _raw(
-      Future<http.Response> Function() request, Duration? timeout) async {
+      Future<http.Response> Function() request, Duration? timeout,
+      {bool rediscovered = false}) async {
     try {
       return await request().timeout(timeout ?? ApiConfig.timeout);
     } on TimeoutException {
+      if (!rediscovered && await _rediscover()) {
+        return _raw(request, timeout, rediscovered: true);
+      }
       throw AppException(
           'Server tidak merespons. Periksa alamat API (${ApiConfig.baseUrl}).');
     } on SocketException {
+      if (!rediscovered && await _rediscover()) {
+        return _raw(request, timeout, rediscovered: true);
+      }
       throw AppException(
-          'Tidak dapat terhubung ke server (${ApiConfig.baseUrl}). '
-          'Pastikan backend berjalan dengan --host 0.0.0.0 dan alamatnya benar.');
+          'Server STRUKKU tidak ditemukan di jaringan ini (${ApiConfig.baseUrl}). '
+          'Pastikan laptop menjalankan jalankan_server.bat dan HP terhubung ke '
+          'Wi-Fi/hotspot yang sama.');
     } on http.ClientException catch (e) {
       throw AppException('Koneksi ke server gagal: ${e.message}');
     }

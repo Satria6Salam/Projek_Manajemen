@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
+import '../../core/utils/capture_location.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_config.dart';
 import '../../core/errors/app_exception.dart';
@@ -46,6 +47,9 @@ class _ScannerScreenState extends State<ScannerScreen>
   bool _torchOn = false;
 
   XFile? _captured;
+
+  /// Posisi HP saat memotret dengan kamera (lokasi toko); null untuk foto galeri.
+  Future<GeoFix?>? _captureFix;
   bool _processing = false;
 
   // Kestabilan HP: foto goyang berat tidak bisa diperbaiki, jadi dicegah sejak memotret.
@@ -256,6 +260,7 @@ class _ScannerScreenState extends State<ScannerScreen>
         _torchOn = false;
       }
       if (mounted) {
+        _captureFix = CaptureLocation.current();
         setState(() => _captured = file);
         unawaited(_checkCaptureQuality(file));
       }
@@ -274,10 +279,12 @@ class _ScannerScreenState extends State<ScannerScreen>
       final files = await _picker.pickMultiImage();
       if (files.isEmpty || !mounted) return;
       if (files.length == 1) {
+        _captureFix = null;
         setState(() => _captured = files.first);
         unawaited(_checkCaptureQuality(files.first));
         return;
       }
+      _captureFix = null;
       setState(() {
         _batch = files;
         _batchIndex = 0;
@@ -295,6 +302,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   void _retake() {
     _autoFired = false;
     _steady.reset();
+    _captureFix = null;
     setState(() => _captured = null);
     if (_controller == null) _initCamera();
   }
@@ -558,6 +566,14 @@ class _ScannerScreenState extends State<ScannerScreen>
     debugPrint(
         '[STRUKKU] buka halaman validasi: ${parsed.items.length} barang, '
         'total=${parsed.totalAmount}, klasifikasi=${classification?.predictions.length}');
+    // Posisi HP saat memotret (diambil sejak foto diambil; tidak menunggu lama).
+    GeoFix? fix;
+    try {
+      fix = await _captureFix?.timeout(const Duration(seconds: 2));
+    } catch (_) {
+      fix = null;
+    }
+    if (!mounted) return;
     Object? result;
     try {
       result = await Navigator.pushNamed(
@@ -577,6 +593,7 @@ class _ScannerScreenState extends State<ScannerScreen>
             warnings: warnings,
             consistent: consistent,
             reviewFields: reviewFields,
+            captureLocation: fix,
           ),
         ),
       );

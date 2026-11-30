@@ -32,7 +32,8 @@ class _StoresScreenState extends State<StoresScreen> {
       _future = AppRepositories.instance.receipts.getStores(widget.user.id));
 
   Future<void> _open(StoreSummary s) async {
-    final ok = await MapsLauncher.open(s.name, s.address);
+    final ok =
+        await MapsLauncher.open(s.name, s.address, lat: s.lat, lon: s.lon);
     if (!ok && mounted) {
       showAppSnackBar(
           context, 'Tidak ada aplikasi peta/browser untuk membuka lokasi.',

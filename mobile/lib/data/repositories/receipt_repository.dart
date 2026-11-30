@@ -32,6 +32,8 @@ class StoreSummary {
   const StoreSummary({
     required this.name,
     this.address,
+    this.lat,
+    this.lon,
     required this.visits,
     required this.totalSpent,
     this.lastVisit,
@@ -39,6 +41,10 @@ class StoreSummary {
 
   final String name;
   final String? address;
+
+  /// Lokasi toko di peta (null bila belum ditemukan).
+  final double? lat;
+  final double? lon;
   final int visits;
   final double totalSpent;
   final DateTime? lastVisit;
@@ -59,6 +65,8 @@ class StoreSummary {
         StoreSummary(
           name: g.first.merchantName,
           address: g.first.merchantAddress,
+          lat: g.first.merchantLat,
+          lon: g.first.merchantLon,
           visits: g.length,
           totalSpent: g.fold<double>(0, (s, r) => s + r.totalAmount),
           lastVisit: g
