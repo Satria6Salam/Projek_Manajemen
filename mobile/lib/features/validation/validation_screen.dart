@@ -748,7 +748,7 @@ class _ValidationScreenState extends State<ValidationScreen> {
                   textAlign: TextAlign.right,
                   inputFormatters: [ThousandsInputFormatter()],
                   validator: (v) => Validators.amount(v, 'Harga'),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(item.onTotalEdited),
                   style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
@@ -782,8 +782,9 @@ class _ValidationScreenState extends State<ValidationScreen> {
             ),
           _QuantityRow(
             quantity: item.quantity,
-            unitPrice: item.unitPrice,
+            unitCtl: item.unitCtl,
             onChanged: (q) => setState(() => item.setQuantity(q)),
+            onUnitChanged: () => setState(item.onUnitEdited),
           ),
           const SizedBox(height: 4),
           Row(
@@ -936,13 +937,17 @@ class _Line extends StatelessWidget {
 class _QuantityRow extends StatelessWidget {
   const _QuantityRow({
     required this.quantity,
-    required this.unitPrice,
+    required this.unitCtl,
     required this.onChanged,
+    required this.onUnitChanged,
   });
 
   final int quantity;
-  final double? unitPrice;
+
+  /// Kolom harga satuan yang bisa diedit (disinkronkan oleh [ItemDraft]).
+  final TextEditingController unitCtl;
   final ValueChanged<int> onChanged;
+  final VoidCallback onUnitChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -959,7 +964,6 @@ class _QuantityRow extends StatelessWidget {
                 color: onTap == null ? AppColors.border : AppColors.primary),
           ),
         );
-    final unit = unitPrice;
     return Row(
       children: [
         const Text('Jumlah',
@@ -974,14 +978,35 @@ class _QuantityRow extends StatelessWidget {
                 color: AppColors.navy)),
         button(Icons.add_circle_outline, 'Tambah jumlah',
             () => onChanged(quantity + 1)),
-        if (unit != null && unit > 0)
-          Flexible(
-            child: Text('× ${Fmt.rupiah(unit.round())}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+        const SizedBox(width: 6),
+        const Text('× Rp',
+            style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
+        const SizedBox(width: 2),
+        // Harga satuan: bisa diketik; harga total di atas ikut dihitung ulang.
+        SizedBox(
+          width: 92,
+          child: TextFormField(
+            key: const ValueKey('unit-price'),
+            controller: unitCtl,
+            keyboardType: TextInputType.number,
+            inputFormatters: [ThousandsInputFormatter()],
+            onChanged: (_) => onUnitChanged(),
+            style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.navy),
+            decoration: const InputDecoration(
+              isDense: true,
+              hintText: 'harga satuan',
+              hintStyle: TextStyle(fontSize: 11, color: AppColors.textGrey),
+              contentPadding: EdgeInsets.symmetric(vertical: 6),
+              enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: AppColors.border)),
+              focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: AppColors.primary)),
+            ),
           ),
+        ),
       ],
     );
   }

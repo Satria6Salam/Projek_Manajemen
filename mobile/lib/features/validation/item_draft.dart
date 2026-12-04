@@ -21,12 +21,26 @@ class ItemDraft {
   })  : originalCategoryId = categoryId,
         nameCtl = TextEditingController(text: name),
         priceCtl =
-            TextEditingController(text: price == null ? '' : Fmt.number(price));
+            TextEditingController(text: price == null ? '' : Fmt.number(price)),
+        unitCtl = TextEditingController(
+            text: _unitText(unitPrice, price, quantity));
 
   final TextEditingController nameCtl;
 
   /// Harga total baris (qty x harga satuan).
   final TextEditingController priceCtl;
+
+  /// Harga satuan yang bisa diedit pengguna. Selalu sinkron dengan [priceCtl]
+  /// dan [quantity]: mengubah satuan menghitung ulang total, dan sebaliknya.
+  final TextEditingController unitCtl;
+
+  /// Teks awal kolom harga satuan: dari struk bila ada, kalau tidak total / jumlah.
+  static String _unitText(double? unit, double? total, int quantity) {
+    final value = unit ?? (total != null && total > 0 && quantity > 0
+        ? total / quantity
+        : null);
+    return value == null || value <= 0 ? '' : Fmt.number(value);
+  }
 
   /// Kategori terpilih saat ini (null = belum dipilih).
   int? categoryId;
@@ -86,7 +100,32 @@ class ItemDraft {
     if (unit != null) {
       unitPrice = unit;
       priceCtl.text = Fmt.number((unit * next).round());
+      unitCtl.text = Fmt.number(unit);
     }
+  }
+
+  /// Pengguna mengetik harga satuan: harga total = satuan x jumlah.
+  void onUnitEdited() {
+    final unit = Fmt.parseAmount(unitCtl.text);
+    if (unit == null || unit <= 0) {
+      unitPrice = null;
+      return;
+    }
+    unitPrice = unit;
+    priceCtl.text = Fmt.number((unit * quantity).round());
+  }
+
+  /// Pengguna mengetik harga total: harga satuan = total / jumlah.
+  void onTotalEdited() {
+    final total = price;
+    if (total <= 0) {
+      unitPrice = null;
+      unitCtl.text = '';
+      return;
+    }
+    final unit = total / quantity;
+    unitPrice = unit;
+    unitCtl.text = Fmt.number(unit);
   }
 
   /// true jika pengguna mengganti kategori hasil prediksi (is_user_corrected).
@@ -108,5 +147,6 @@ class ItemDraft {
   void dispose() {
     nameCtl.dispose();
     priceCtl.dispose();
+    unitCtl.dispose();
   }
 }

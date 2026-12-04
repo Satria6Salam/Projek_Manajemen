@@ -128,6 +128,8 @@ String categoryPhoto(String name) {
       return 'assets/images/cat_perawatan_diri.jpg';
     case AppCategories.kesehatan:
       return 'assets/images/cat_kesehatan.jpg';
+    case AppCategories.elektronik:
+      return 'assets/images/cat_elektronik.jpg';
     default:
       return 'assets/images/cat_lainnya.jpg';
   }

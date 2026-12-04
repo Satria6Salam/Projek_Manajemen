@@ -20,3 +20,4 @@ Foto latar diambil dari Unsplash (Unsplash License: bebas dipakai, termasuk kome
 | cat_perawatan_diri.jpg | https://images.unsplash.com/photo-1583209814683-c023dd293cc6 (cosmetic containers) |
 | cat_kesehatan.jpg | https://images.unsplash.com/photo-1628771065518-0d82f1938462 (pills) |
 | cat_lainnya.jpg | https://images.unsplash.com/photo-1483985988355-763728e1935b (shopping bags) |
+| cat_elektronik.jpg | https://unsplash.com/photos/blue-circuit-board-jXd2FSvcRr8 (blue circuit board; dipotong 640x400) |
