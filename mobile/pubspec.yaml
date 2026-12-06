@@ -1,7 +1,7 @@
 name: strukku
 description: STRUKKU - Otomatisasi pencatatan transaksi keuangan dari struk belanja (OCR + klasifikasi kategori).
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
