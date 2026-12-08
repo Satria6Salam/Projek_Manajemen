@@ -6,7 +6,6 @@ Aplikasi pencatat keuangan dari struk belanja: **foto struk → OCR → kategori
 strukku/
 ├── backend/        Server API (Python FastAPI + OCR RapidOCR/Tesseract + model TF-IDF/Naive Bayes)
 ├── mobile/         Aplikasi Android (Flutter)
-├── docs/laporan/   Laporan fase 1.0 – 4.0
 └── README.md       Panduan ini
 ```
 
@@ -55,9 +54,10 @@ Setelah langkah a–b pernah dilakukan, cukup **dobel klik `backend\jalankan_ser
 > File ini membuat aturan Windows Firewall "STRUKKU API" (TCP 8000) dan "STRUKKU Discovery"
 > (UDP 8765) supaya HP bisa menemukan dan menghubungi laptop. Setelah itu cukup dobel klik biasa.
 
-**File `.env` sudah disiapkan** di `backend\.env` untuk pengembangan lokal:
-- Database SQLite (`backend\strukku.db`, dibuat otomatis saat server pertama kali start).
-- `JWT_SECRET_KEY` acak sudah dibuat.
+**Siapkan file `.env`** (sekali saja). File ini berisi kunci rahasia, jadi tidak ikut dibagikan.
+Salin `backend\.env.example` menjadi `backend\.env`, lalu isi `JWT_SECRET_KEY` dengan hasil perintah
+`python -c "import secrets; print(secrets.token_urlsafe(48))"`. Pengaturan untuk pengembangan lokal:
+- Database SQLite (`backend\strukku.db`, dibuat otomatis saat server pertama kali start bila belum ada).
 - `REQUIRE_EMAIL_VERIFICATION=false` → akun baru langsung bisa login tanpa email.
 - Foto struk disimpan di `backend\storage\uploads\`.
 
