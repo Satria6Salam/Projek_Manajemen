@@ -93,3 +93,15 @@ def test_cache_prevents_repeat_lookup(client):
         assert len(geo.calls) == n
     finally:
         db.close()
+
+
+def test_area_result_is_not_a_store_location(client):
+    class AreaOnly(FakeGeocoder):
+        def search(self, query, near=None, radius_deg=0.03):
+            return [Place(-8.10, 112.68, "Malang, Jawa Timur", "boundary", "administrative")]
+
+    db = SessionLocal()
+    try:
+        assert ls.locate(db, AreaOnly(), None, "Jl. Tidak Ada No 1, Kabupaten Malang") is None
+    finally:
+        db.close()

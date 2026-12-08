@@ -94,7 +94,9 @@ class _ReceiptDetail extends StatelessWidget {
           InkWell(
             onTap: () => MapsLauncher.open(
                 receipt.merchantName, receipt.merchantAddress,
-                lat: receipt.merchantLat, lon: receipt.merchantLon),
+                lat: receipt.merchantLat,
+                lon: receipt.merchantLon,
+                source: receipt.locationSource),
             child: Row(
               children: [
                 const Icon(Icons.place_outlined,

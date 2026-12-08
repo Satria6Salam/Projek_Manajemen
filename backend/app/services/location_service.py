@@ -33,6 +33,7 @@ AGREE_KM = 2.5
 BRANCH_MAX_KM = 1.0
 
 _NOISE = [
+    re.compile(r"\b\d{2}\.\d{2}\.\d{2}\s*-\s*\d{2}:\d{2}.*$"),  # tanggal/kode kasir ikut terbaca
     re.compile(r"\b(telp|tlp|telepon|phone|hp|wa|fax|npwp)\b.*$", re.I),
     re.compile(r"\b(rt|rw)\.?\s*\d+(\s*/\s*(rw\.?\s*)?\d+)?", re.I),
 ]
@@ -66,9 +67,6 @@ def address_queries(address: str) -> list[str]:
     simpler = re.sub(r"\s*,\s*(,\s*)*", ", ", simpler).strip(" ,.-")
     if simpler and simpler != base:
         out.append(simpler)
-    parts = [p.strip() for p in simpler.split(",") if p.strip()]
-    if len(parts) >= 3:
-        out.append(", ".join(parts[-2:]))  # mis. "Kec. Lowokwaru, Malang"
     seen, result = set(), []
     for q in out:
         key = q.lower()
@@ -76,6 +74,15 @@ def address_queries(address: str) -> list[str]:
             seen.add(key)
             result.append(q)
     return result
+
+
+# Hasil berupa wilayah (titik tengah kabupaten/kecamatan/desa) bukan lokasi toko.
+_AREA_KINDS = {"state", "region", "county", "city", "town", "municipality", "district",
+               "city_district", "suburb", "village", "postcode"}
+
+
+def _is_area(place: Place) -> bool:
+    return place.category == "boundary" or (place.category == "place" and place.kind in _AREA_KINDS)
 
 
 def _cached_search(db: Session, geocoder, query: str, near: tuple[float, float] | None = None,
@@ -87,7 +94,7 @@ def _cached_search(db: Session, geocoder, query: str, near: tuple[float, float] 
     row = db.get(GeocodeCache, key)
     if row is not None:
         return [] if row.lat is None else [Place(row.lat, row.lon, row.display_name or "")]
-    places = geocoder.search(query, near=near, radius_deg=radius_deg)
+    places = [p for p in geocoder.search(query, near=near, radius_deg=radius_deg) if not _is_area(p)]
     best = places[0] if places else None
     if near is not None and places:
         best = min(places, key=lambda p: haversine_km(near, (p.lat, p.lon)))

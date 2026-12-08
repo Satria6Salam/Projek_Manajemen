@@ -31,4 +31,13 @@ void main() {
     expect(uri.host, 'www.google.com');
     expect(uri.queryParameters['query'], 'Indomaret, Jl. Dago 1, Bandung');
   });
+
+  test('alamat hasil OCR dirapikan sebelum dicari di Maps', () {
+    expect(MapsLauncher.cleanAddress('Kec.Turen,Kabupaten Malang, JawaTimur 65175'),
+        'Kec. Turen, Kabupaten Malang, Jawa Timur 65175');
+    expect(
+        MapsLauncher.cleanAddress(
+            'JL.SIGURA-GURA NO. , KARANGBESUKI, 65149, 03.12.26-14:34/4.6.2/FIRNA'),
+        'JL. SIGURA-GURA, KARANGBESUKI, 65149');
+  });
 }
